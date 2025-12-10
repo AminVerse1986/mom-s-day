@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>مامانِ عزیزم ❤️</title>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;700&display=swap");
+
+      :root {
+        --bg-a: #ffc1dd;
+        --bg-b: #7b1b7a;
+        --card-bg: rgba(0, 0, 0, 0.36);
+        --accent: #ff6fb1;
+        --muted: rgba(255, 255, 255, 0.85);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        font-family: "Vazirmatn", system-ui, -apple-system, "Segoe UI", Roboto,
+          Arial;
+        color: #fff;
+      }
+
+      /* animated background */
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(120deg, var(--bg-a), var(--bg-b));
+        background-size: 300% 300%;
+        animation: bgShift 18s linear infinite;
+        overflow: hidden;
+      }
+      @keyframes bgShift {
+        0% {
+          background-position: 0% 50%;
+        }
+        50% {
+          background-position: 100% 50%;
+        }
+        100% {
+          background-position: 0% 50%;
+        }
+      }
+
+      /* start area */
+      #startScreen {
+        z-index: 20;
+        text-align: center;
+        padding: 18px;
+        transform-origin: center;
+      }
+      #startBtn {
+        background: linear-gradient(90deg, #ff7ab6 0%, #ffd1e6 100%);
+        color: #31021a;
+        font-weight: 800;
+        border: 0;
+        border-radius: 999px;
+        padding: 14px 34px;
+        font-size: 18px;
+        cursor: pointer;
+        box-shadow: 0 18px 50px rgba(59, 10, 30, 0.18);
+        transition: transform 0.18s ease, box-shadow 0.18s;
+      }
+      #startBtn:active {
+        transform: translateY(2px) scale(0.99);
+      }
+
+      /* container card */
+      .wrap {
+        width: 100%;
+        max-width: 900px;
+        padding: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+      }
+      #card {
+        width: min(820px, 96%);
+        border-radius: 22px;
+        padding: 30px;
+        background: var(--card-bg);
+        backdrop-filter: blur(14px);
+        box-shadow: 0 40px 110px rgba(20, 6, 20, 0.28),
+          inset 0 1px 0 rgba(255, 255, 255, 0.02);
+        position: relative;
+        z-index: 10;
+        display: none;
+        overflow: visible;
+        transform-origin: center;
+      }
+      #card.show {
+        display: block;
+        animation: cardIn 0.95s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+      }
+      @keyframes cardIn {
+        from {
+          opacity: 0;
+          transform: translateY(30px) scale(0.98);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+
+      /* glow behind card */
+      .card-glow {
+        position: absolute;
+        inset: -40px;
+        border-radius: 28px;
+        z-index: 9;
+        background: radial-gradient(
+            circle at 20% 10%,
+            rgba(255, 120, 180, 0.14),
+            transparent 25%
+          ),
+          radial-gradient(
+            circle at 80% 90%,
+            rgba(75, 227, 196, 0.06),
+            transparent 20%
+          );
+        filter: blur(32px);
+        pointer-events: none;
+      }
+
+      /* message */
+      #message {
+        font-size: 18px;
+        line-height: 2.05;
+        text-align: center;
+        color: var(--muted);
+      }
+      @media (max-width: 520px) {
+        #message {
+          font-size: 15px;
+          line-height: 1.9;
+        }
+      }
+
+      /* subtle header note */
+      .note {
+        text-align: center;
+        margin-bottom: 12px;
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 13px;
+      }
+
+      /* canvases layered:
+     - particles (behind everything)
+     - hearts (z above particles but below the card's content to avoid covering text visually)
+  */
+      canvas.particles,
+      canvas.hearts {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 2;
+      }
+      /* we'll draw hearts but fade them when over card to keep text readable */
+
+      /* small responsive tweaks */
+      @media (max-width: 420px) {
+        #card {
+          padding: 20px;
+          border-radius: 16px;
+        }
+        #startBtn {
+          font-size: 16px;
+          padding: 12px 26px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- canvases -->
+    <canvas id="particles" class="particles"></canvas>
+    <canvas id="hearts" class="hearts"></canvas>
+
+    <div class="wrap" aria-live="polite">
+      <div id="startScreen" role="region" aria-label="شروع سوپرایز">
+        <button id="startBtn" aria-controls="card">
+          مامان جانم اینو ببین ❤️
+        </button>
+      </div>
+
+      <div id="card" role="article" aria-hidden="true">
+        <div class="card-glow" aria-hidden="true"></div>
+        <div id="message" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <audio id="music" src="./mother.mp3" preload="auto"></audio>
+
+    <script>
+      /* ---------- helpers & canvas scaling (devicePixelRatio aware) ---------- */
+      const DPR = Math.max(1, window.devicePixelRatio || 1);
+
+      function setupCanvas(canvas) {
+        function resize() {
+          const w = Math.max(
+            document.documentElement.clientWidth || 0,
+            window.innerWidth || 0
+          );
+          const h = Math.max(
+            document.documentElement.clientHeight || 0,
+            window.innerHeight || 0
+          );
+          canvas.style.width = w + "px";
+          canvas.style.height = h + "px";
+          canvas.width = Math.round(w * DPR);
+          canvas.height = Math.round(h * DPR);
+          const ctx = canvas.getContext("2d");
+          ctx.setTransform(DPR, 0, 0, DPR, 0, 0); // scale drawing to CSS pixels
+        }
+        resize();
+        window.addEventListener("resize", resize);
+        return resize;
+      }
+
+      /* particles background: soft orbs */
+      const particlesCAN = document.getElementById("particles");
+      const pCtx = particlesCAN.getContext("2d");
+      const resizeParticles = setupCanvas(particlesCAN);
+
+      let orbs = [];
+      function initOrbs(n = 28) {
+        orbs = [];
+        const W = window.innerWidth,
+          H = window.innerHeight;
+        for (let i = 0; i < n; i++) {
+          orbs.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            r: 30 + Math.random() * 120,
+            hue: 320 + Math.random() * 60,
+            vx: (Math.random() - 0.5) * 0.15,
+            vy: (Math.random() - 0.5) * 0.1,
+            alpha: 0.04 + Math.random() * 0.12,
+          });
+        }
+      }
+      initOrbs();
+
+      function drawOrbs() {
+        pCtx.clearRect(0, 0, particlesCAN.width, particlesCAN.height);
+        const W = window.innerWidth,
+          H = window.innerHeight;
+        for (const o of orbs) {
+          o.x += o.vx;
+          o.y += o.vy;
+          if (o.x < -o.r) o.x = W + o.r;
+          if (o.x > W + o.r) o.x = -o.r;
+          if (o.y < -o.r) o.y = H + o.r;
+          if (o.y > H + o.r) o.y = -o.r;
+          const g = pCtx.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.r);
+          g.addColorStop(0, `hsla(${o.hue},85%,65%,${o.alpha})`);
+          g.addColorStop(1, `hsla(${o.hue},85%,65%,0)`);
+          pCtx.fillStyle = g;
+          pCtx.beginPath();
+          pCtx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
+          pCtx.fill();
+        }
+        requestAnimationFrame(drawOrbs);
+      }
+      drawOrbs();
+
+      /* ---------- hearts canvas (main) ---------- */
+      const heartsCAN = document.getElementById("hearts");
+      const hCtx = heartsCAN.getContext("2d");
+      const resizeHearts = setupCanvas(heartsCAN);
+
+      let hearts = [];
+      const colors = ["#ff5fa2", "#ffd1dc", "#ffb3d9", "#ffd1e6", "#ffc6e0"];
+      const MAX_HEARTS = 320;
+
+      /* utility: bounding rect of card in page coordinates */
+      function getCardRect() {
+        const card = document.getElementById("card");
+        if (!card) return null;
+        return card.getBoundingClientRect();
+      }
+
+      /* spawn heart trying to avoid central card area most of the time */
+      function spawnHeart(burst = false) {
+        const W = window.innerWidth,
+          H = window.innerHeight;
+        let x,
+          attempts = 0;
+        const cardRect = getCardRect();
+        do {
+          // spawn mostly near sides and bottom so text area less overlapped
+          const side = Math.random();
+          if (side < 0.5) {
+            // left or right edge area
+            x =
+              Math.random() < 0.5
+                ? 20 + Math.random() * (W * 0.22)
+                : W - 20 - Math.random() * (W * 0.22);
+          } else {
+            x = 20 + Math.random() * (W - 40);
+          }
+          attempts++;
+        } while (
+          cardRect &&
+          attempts < 10 &&
+          x > cardRect.left + 10 &&
+          x < cardRect.right - 10
+        );
+
+        hearts.push({
+          x: x || 20 + Math.random() * (W - 40),
+          y: H + 30 + Math.random() * 60,
+          size: 8 + Math.random() * 18,
+          speed: 0.9 + Math.random() * 1.6,
+          drift: Math.random() * 2 - 1,
+          alpha: 0.45 + Math.random() * 0.45,
+          hue: colors[Math.floor(Math.random() * colors.length)],
+          wobble: Math.random() * 0.04 + 0.01,
+        });
+
+        // cap array
+        if (hearts.length > MAX_HEARTS)
+          hearts.splice(0, hearts.length - MAX_HEARTS);
+      }
+
+      /* draw a nice heart shape (scales with size) */
+      function drawHeart(h) {
+        const x = h.x,
+          y = h.y,
+          s = h.size;
+        hCtx.save();
+        hCtx.globalAlpha = h.alpha;
+        hCtx.fillStyle = h.hue;
+        hCtx.beginPath();
+        // simpler scalable heart path
+        hCtx.moveTo(x, y);
+        hCtx.bezierCurveTo(x - s, y - s, x - s * 2, y + s, x, y + s * 1.8);
+        hCtx.bezierCurveTo(x + s * 2, y + s, x + s, y - s, x, y);
+        hCtx.closePath();
+        hCtx.fill();
+        hCtx.restore();
+      }
+
+      /* check if a point is over the card rect */
+      function overCard(x, y) {
+        const r = getCardRect();
+        if (!r) return false;
+        return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+      }
+
+      /* animate hearts: if heart is above card area, reduce alpha so text stays readable */
+      function animateHearts() {
+        hCtx.clearRect(0, 0, heartsCAN.width, heartsCAN.height);
+        const now = Date.now();
+        for (let i = hearts.length - 1; i >= 0; i--) {
+          const h = hearts[i];
+          // gentle horizontal wobble
+          h.x += Math.sin(now * h.wobble + i) * 0.5 + h.drift * 0.4;
+          h.y -= h.speed;
+          // if heart is over card area, reduce alpha multiplicatively
+          if (overCard(h.x, h.y)) {
+            hCtx.globalAlpha = Math.max(0.12, h.alpha * 0.28);
+          } else {
+            hCtx.globalAlpha = h.alpha;
+          }
+          drawHeart(h);
+          hCtx.globalAlpha = 1;
+          if (h.y < -120) hearts.splice(i, 1);
+        }
+        requestAnimationFrame(animateHearts);
+      }
+      animateHearts();
+
+      /* ---------- typing text (text unchanged) ---------- */
+      const messageEl = document.getElementById("message");
+      const textLines = [
+        "مامانِ قشنگِ من 🌸",
+        "اگر دنیا هزار بار هم از نو شروع می‌شد،",
+        "باز هم آرزو می‌کردم مادر من تو باشی...",
+        "تو دلیل آرامش قلبمی،",
+        "فرشته‌ای که همیشه کنارم بوده ❤️",
+        "روزت مبارک مامان جان،",
+        "دوستت دارم بی‌نهایت 💖",
+      ];
+
+      async function typeText() {
+        messageEl.innerHTML = "";
+        for (const line of textLines) {
+          // slight pre-line pause
+          await new Promise((r) => setTimeout(r, 360));
+          for (const ch of line) {
+            messageEl.innerHTML += ch === " " ? "&nbsp;" : ch;
+            await new Promise((r) => setTimeout(r, 36));
+          }
+          messageEl.innerHTML += "<br><br>";
+        }
+      }
+
+      /* ---------- music fade & autoplay handling ---------- */
+      const audio = document.getElementById("music");
+      let fadeInterval = null;
+
+      async function fadeInMusic(duration = 2000) {
+        try {
+          audio.volume = 0;
+          await audio.play();
+          const step = 50;
+          const delta = step / Math.max(50, duration);
+          if (fadeInterval) clearInterval(fadeInterval);
+          fadeInterval = setInterval(() => {
+            audio.volume = Math.min(1, audio.volume + delta);
+            if (audio.volume >= 1) {
+              clearInterval(fadeInterval);
+              fadeInterval = null;
+            }
+          }, step);
+        } catch (err) {
+          // autoplay blocked — ignore, user can enable sound manually
+          console.warn("music play blocked", err);
+        }
+      }
+
+      /* ---------- orchestrate start: burst + hearts + music + typing ---------- */
+      const startBtn = document.getElementById("startBtn");
+      const startScreen = document.getElementById("startScreen");
+      const card = document.getElementById("card");
+
+      startBtn.addEventListener("click", async () => {
+        // reveal card
+        startScreen.style.display = "none";
+        card.classList.add("show");
+        card.setAttribute("aria-hidden", "false");
+
+        // spawn a burst of hearts (dense) then resume normal spawning
+        for (let i = 0; i < 80; i++) {
+          spawnHeart(true);
+        }
+        // also schedule a few edge bursts for cinematic feeling
+        setTimeout(() => {
+          for (let i = 0; i < 40; i++) spawnHeart();
+        }, 500);
+        setTimeout(() => {
+          for (let i = 0; i < 40; i++) spawnHeart();
+        }, 1100);
+
+        // continuous gentle spawn rate
+        const spawnInterval = setInterval(() => {
+          // occasionally spawn multiple
+          if (Math.random() < 0.08) {
+            for (let i = 0; i < 2 + Math.floor(Math.random() * 4); i++)
+              spawnHeart();
+          } else {
+            spawnHeart();
+          }
+          // stop auto-spawn after long time to conserve CPU if you want (optional)
+        }, 160);
+
+        // start background orbs faster
+        initOrbs(26 + Math.floor(Math.random() * 18));
+
+        // start hearts animation already running
+        // play music with fade in
+        await fadeInMusic(2200);
+
+        // start typing; await to keep flow
+        await typeText();
+
+        // After typing, mild final burst
+        for (let i = 0; i < 60; i++) setTimeout(() => spawnHeart(), i * 30);
+      });
+
+      /* ensure canvases are sized when card position changes */
+      window.addEventListener("resize", () => {
+        resizeParticles();
+        resizeHearts();
+      });
+    </script>
+  </body>
+</html>
